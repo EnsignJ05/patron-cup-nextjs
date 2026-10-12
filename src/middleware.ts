@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { getAuthRedirectDecision } from '@/lib/authConfig';
+import { supabaseCookieOptions } from '@/lib/supabaseCookieOptions';
 import { fetchAuthProfileByUserId } from '@/lib/repositories/auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -17,6 +18,7 @@ export async function middleware(request: NextRequest) {
   const response = NextResponse.next();
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: supabaseCookieOptions,
     cookies: {
       get(name) {
         return request.cookies.get(name)?.value;

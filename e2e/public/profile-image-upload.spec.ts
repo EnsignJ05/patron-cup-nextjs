@@ -9,8 +9,8 @@ import { getE2ESupabaseAdminClient } from '../support/supabaseAdminE2E';
  * account-level profile state.
  *
  * Files are constructed in-memory (setInputFiles accepts a buffer directly, no fixture file
- * on disk needed) -- the route only checks file.type/file.size, it never actually decodes
- * image pixel data server-side, so a real PNG isn't needed to exercise its validation paths.
+ * on disk needed) -- the route sniffs the leading magic bytes but never decodes pixel data,
+ * so a PNG signature plus filler is enough to exercise its validation paths.
  *
  * Lives in e2e/public/, not e2e/player/, for the same reason as change-password.spec.ts:
  * the player-* projects' storageState is already an authenticated test-player@example.com
@@ -79,16 +79,26 @@ test('rejects an oversized file and a non-image file client-side, then accepts a
     mimeType: 'text/plain',
     buffer: Buffer.from('definitely not an image'),
   });
-  await expect(page.getByText('Please select an image file')).toBeVisible();
+  await expect(page.getByText('Please select a PNG, JPEG, or WebP image')).toBeVisible();
+
+  // Pentest 2026-10-12 F4: an SVG (script-capable) that lies about its type passes the
+  // client-side check, but the server sniffs the actual bytes and refuses it.
+  await fileInput.setInputFiles({
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+  });
+  await expect(page.getByText('Image must be a PNG, JPEG, or WebP file')).toBeVisible();
 
   const { data: playerBefore } = await supabase.from('players').select('profile_image_url').eq('auth_user_id', authUserId).single();
   expect(playerBefore?.profile_image_url).toBeNull();
 
-  // Valid: small, correctly-typed -- accepted and actually persisted.
+  // Valid: small PNG -- accepted and actually persisted. Needs real PNG magic bytes now that
+  // the server sniffs content; pixel data is never decoded, so the rest can be anything.
   await fileInput.setInputFiles({
     name: 'avatar.png',
     mimeType: 'image/png',
-    buffer: Buffer.from('fake-but-small-png-bytes'),
+    buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]),
   });
   await expect(page.getByText('Profile picture updated!')).toBeVisible();
 

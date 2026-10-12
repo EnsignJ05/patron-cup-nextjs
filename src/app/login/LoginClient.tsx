@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { createSupabaseBrowserClient } from '@/lib/supabaseBrowser';
+import { getSafeNextPath } from '@/lib/authConfig';
 import { TextField, Button, Paper, Alert } from '@mui/material';
 import styles from './LoginClient.module.css';
 
@@ -22,8 +23,7 @@ export default function LoginClient() {
       router.replace('/change-password');
       return;
     }
-    const nextPath = searchParams.get('next');
-    router.replace(nextPath ?? '/dashboard');
+    router.replace(getSafeNextPath(searchParams.get('next')));
   }, [mustChangePassword, router, searchParams, user]);
 
   const handleSubmit = async (e: React.FormEvent) => {

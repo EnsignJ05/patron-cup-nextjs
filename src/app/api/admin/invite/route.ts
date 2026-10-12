@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabaseServer';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdmin';
-import { isAdminRole, tempPasswordPolicy } from '@/lib/authConfig';
+import { canAssignRole, isAdminRole, tempPasswordPolicy } from '@/lib/authConfig';
 import { fetchPlayerRoleByAuthUserId } from '@/lib/repositories/players';
 
 type InviteRole = 'committee' | 'player' | 'admin';
@@ -51,6 +51,10 @@ export async function POST(request: Request) {
 
   if (!email || !tempPassword || !role) {
     return NextResponse.json({ error: 'Invalid invite payload.' }, { status: 400 });
+  }
+
+  if (!canAssignRole(currentPlayer.role, role)) {
+    return NextResponse.json({ error: 'You are not allowed to grant that role.' }, { status: 403 });
   }
 
   if (tempPassword.length < tempPasswordPolicy.minLength) {

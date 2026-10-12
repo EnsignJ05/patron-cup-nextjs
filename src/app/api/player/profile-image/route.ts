@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabaseServer';
+import { sniffImageType } from '@/lib/imageSniff';
 
 export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
@@ -23,15 +24,10 @@ export async function POST(request: Request) {
 
   try {
     const formData = await request.formData();
-    const file = formData.get('file') as File;
+    const file = formData.get('file');
 
-    if (!file) {
+    if (!(file instanceof File)) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
-    }
-
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      return NextResponse.json({ error: 'File must be an image' }, { status: 400 });
     }
 
     // Validate file size (max 500KB)
@@ -39,15 +35,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'File size must be less than 500KB' }, { status: 400 });
     }
 
+    // Type comes from the actual bytes, never file.type/file.name -- both are client-controlled
+    // (a script-bearing SVG can simply claim to be an image).
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const imageType = sniffImageType(bytes);
+
+    if (!imageType) {
+      return NextResponse.json({ error: 'Image must be a PNG, JPEG, or WebP file' }, { status: 400 });
+    }
+
     // Create a unique filename with user folder for security
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}.${fileExt}`;
+    const fileName = `${Date.now()}.${imageType.ext}`;
     const filePath = `${user.id}/${fileName}`;
 
     // Upload to Supabase Storage
     const { error: uploadError } = await supabase.storage
       .from('avatars')
-      .upload(filePath, file, {
+      .upload(filePath, bytes, {
+        contentType: imageType.mime,
         cacheControl: '3600',
         upsert: true,
       });

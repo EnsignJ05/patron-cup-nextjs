@@ -22,6 +22,17 @@ test('successful login redirects to the dashboard', async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 });
 
+test('an off-site next param is ignored after login (no open redirect)', async ({ page }) => {
+  // Pentest 2026-10-12 F2: /login?next=https://attacker used to bounce users off-site.
+  await page.goto('/login?next=https%3A%2F%2Fexample.com%2Fevil');
+  await page.getByLabel('Email').fill(PLAYER_EMAIL);
+  await page.getByLabel('Password').fill(PLAYER_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+  expect(new URL(page.url()).hostname).not.toBe('example.com');
+});
+
 test('failed login shows an error and does not redirect', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(PLAYER_EMAIL);

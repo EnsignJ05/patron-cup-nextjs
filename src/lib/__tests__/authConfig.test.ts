@@ -1,7 +1,10 @@
 import {
   authRoutes,
+  canAssignRole,
+  canManageAccount,
   canAccessDashboard,
   getAuthRedirectDecision,
+  getSafeNextPath,
   isAdminPath,
   isAdminRole,
   isDashboardPath,
@@ -97,5 +100,65 @@ describe('getAuthRedirectDecision', () => {
     expect(canAccessDashboard(null)).toBe(false);
     expect(isAdminPath('/admin/teams')).toBe(true);
     expect(isDashboardPath('/dashboard')).toBe(true);
+  });
+});
+
+describe('canAssignRole', () => {
+  it('lets admins assign any role', () => {
+    expect(canAssignRole('admin', 'admin')).toBe(true);
+    expect(canAssignRole('admin', 'committee')).toBe(true);
+    expect(canAssignRole('admin', 'player')).toBe(true);
+  });
+
+  it('never lets committee mint admins', () => {
+    expect(canAssignRole('committee', 'admin')).toBe(false);
+    expect(canAssignRole('committee', 'committee')).toBe(true);
+    expect(canAssignRole('committee', 'player')).toBe(true);
+  });
+
+  it('lets players and unknown callers assign nothing', () => {
+    expect(canAssignRole('player', 'player')).toBe(false);
+    expect(canAssignRole(null, 'player')).toBe(false);
+  });
+});
+
+describe('canManageAccount', () => {
+  it('only lets admins manage admin accounts', () => {
+    expect(canManageAccount('admin', 'admin')).toBe(true);
+    expect(canManageAccount('committee', 'admin')).toBe(false);
+  });
+
+  it('lets committee manage non-admin accounts, including ones with no players row', () => {
+    expect(canManageAccount('committee', 'committee')).toBe(true);
+    expect(canManageAccount('committee', 'player')).toBe(true);
+    expect(canManageAccount('committee', null)).toBe(true);
+  });
+
+  it('never lets players manage accounts', () => {
+    expect(canManageAccount('player', 'player')).toBe(false);
+    expect(canManageAccount(null, null)).toBe(false);
+  });
+});
+
+describe('getSafeNextPath', () => {
+  it('keeps same-origin relative paths, including query and hash', () => {
+    expect(getSafeNextPath('/admin/teams')).toBe('/admin/teams');
+    expect(getSafeNextPath('/matches?day=2#m3')).toBe('/matches?day=2#m3');
+  });
+
+  it.each([
+    'https://example.com/evil',
+    '//example.com/evil',
+    '/\\example.com',
+    '\\\\example.com',
+    'javascript:alert(1)',
+    'dashboard',
+    '',
+  ])('falls back to the dashboard for %p', (value) => {
+    expect(getSafeNextPath(value)).toBe(authRoutes.dashboard);
+  });
+
+  it('falls back to the dashboard when next is missing', () => {
+    expect(getSafeNextPath(null)).toBe(authRoutes.dashboard);
   });
 });

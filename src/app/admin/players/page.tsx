@@ -9,6 +9,8 @@ import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import { createSupabaseBrowserClient } from '@/lib/supabaseBrowser';
+import { useAuth } from '@/context/AuthContext';
+import { assignableRoles, canAssignRole } from '@/lib/authConfig';
 import type { Player, PlayerPrivate, PlayerRole } from '@/types/database';
 import AdminHead from '@/components/admin/AdminHead';
 import AdminName from '@/components/admin/AdminName';
@@ -30,8 +32,15 @@ const ROLE_BADGE_CLASS: Record<PlayerRole, string> = {
   player: 'badgeDefault',
 };
 
+const ROLE_LABELS: Record<PlayerRole, string> = {
+  player: 'Player',
+  committee: 'Committee',
+  admin: 'Admin',
+};
+
 export default function PlayersAdminPage() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const { role: currentRole } = useAuth();
   const [players, setPlayers] = useState<(Player & { player_private?: Partial<PlayerPrivate> | Partial<PlayerPrivate>[] })[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -143,6 +152,12 @@ export default function PlayersAdminPage() {
     setEditingPlayer(null);
     fetchPlayers();
   };
+
+  // The role the row has in the DB, not the dialog's in-progress edit.
+  const savedRole = players.find((player) => player.id === editingPlayer?.id)?.role ?? 'player';
+  // Keep the saved role listed even when the caller can't grant it, so a committee member
+  // viewing an admin's row sees "Admin" (disabled) rather than an empty select.
+  const roleOptions = Array.from(new Set<PlayerRole>([...assignableRoles(currentRole), savedRole]));
 
   const filteredPlayers = players.filter((player) =>
     `${player.first_name} ${player.last_name} ${player.email}`.toLowerCase().includes(searchTerm.toLowerCase()),
@@ -342,14 +357,19 @@ export default function PlayersAdminPage() {
             />
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
+              {/* Committee can't grant admin, nor change an existing admin's role -- the
+                  players_guard_privileged_columns trigger enforces the same rule in the DB. */}
               <Select
                 value={editingPlayer?.role || 'player'}
                 label="Role"
+                disabled={!canAssignRole(currentRole, savedRole)}
                 onChange={(e) => setEditingPlayer({ ...editingPlayer, role: e.target.value as PlayerRole })}
               >
-                <MenuItem value="player">Player</MenuItem>
-                <MenuItem value="committee">Committee</MenuItem>
-                <MenuItem value="admin">Admin</MenuItem>
+                {roleOptions.map((option) => (
+                  <MenuItem key={option} value={option}>
+                    {ROLE_LABELS[option]}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
             <FormControl fullWidth>
