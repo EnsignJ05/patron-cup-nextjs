@@ -148,6 +148,10 @@ directly in the production dashboard again — that exact practice is why the or
 had to be reverse-engineered from a live `pg_dump` instead of being readable from migration
 history (`TEST_ENVIRONMENT_PLAN.md` section 1.3).
 
+**`players.email` / `players.phone` are not member-readable.** Signed-in users select
+`MEMBER_PLAYER_SELECT` (never `*`) and read contact details through `get_player_contacts`
+(own row, or committee/admin). A new `players` column needs a `grant select` for it.
+
 **Test credentials** (three accounts — admin, committee, player — covering each `PlayerRole`)
 live in the team password manager, not in this repo or any committed file. See
 `TEST_ENVIRONMENT_PLAN.md` Part I Task 6.3 for how they were created, if new ones are needed.

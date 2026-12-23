@@ -16,6 +16,7 @@ import type { Match, Event, Course, Team, Player, MatchPlayer } from '@/types/da
 import AdminHead from '@/components/admin/AdminHead';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
 
 type MatchWithJoins = Match & { course?: Course; winner_team?: Team };
 type MatchPlayerWithJoins = MatchPlayer & {
@@ -80,7 +81,7 @@ export default function ScoresAdminPage() {
           .order('group_number', { ascending: true })
           .order('match_number', { ascending: true }),
         supabase.from('teams').select('*').eq('event_id', eventId).order('name'),
-        supabase.from('match_players').select('*, player:players(*), match:matches!inner(id,event_id,match_date)').eq('match.event_id', eventId),
+        supabase.from('match_players').select(`*, player:players(${MEMBER_PLAYER_SELECT}), match:matches!inner(id,event_id,match_date)` as const).eq('match.event_id', eventId),
         fetchEventMatchScorecards(supabase, eventId),
       ]);
 

@@ -17,6 +17,8 @@ import type { Event, Player, Course, Reround } from '@/types/database';
 import AdminHead from '@/components/admin/AdminHead';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { withContacts } from '@/lib/repositories/playerContacts';
 
 type ReroundWithRelations = Reround & {
   courses: Course;
@@ -51,12 +53,12 @@ export default function ReroundsPage() {
   }, [supabase]);
 
   const fetchPlayers = useCallback(async () => {
-    const { data, error } = await supabase.from('players').select('*').eq('is_active', true).order('last_name');
+    const { data, error } = await supabase.from('players').select(MEMBER_PLAYER_SELECT).eq('is_active', true).order('last_name');
 
     if (error) {
       setError(error.message);
     } else {
-      setPlayers(data || []);
+      setPlayers(withContacts(data || [], []));
     }
   }, [supabase]);
 

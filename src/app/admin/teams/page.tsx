@@ -14,6 +14,8 @@ import AdminHead from '@/components/admin/AdminHead';
 import AdminName from '@/components/admin/AdminName';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { withContacts } from '@/lib/repositories/playerContacts';
 
 export default function TeamsAdminPage() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
@@ -43,14 +45,14 @@ export default function TeamsAdminPage() {
     const [teamsRes, eventsRes, playersRes] = await Promise.all([
       supabase.from('teams').select('*, event:events(*)').order('created_at', { ascending: false }),
       supabase.from('events').select('*').order('year', { ascending: false }),
-      supabase.from('players').select('*').eq('is_active', true).order('last_name'),
+      supabase.from('players').select(MEMBER_PLAYER_SELECT).eq('is_active', true).order('last_name'),
     ]);
 
     if (teamsRes.error) setError(teamsRes.error.message);
     else setTeams(teamsRes.data || []);
 
     if (eventsRes.data) setEvents(eventsRes.data);
-    if (playersRes.data) setPlayers(playersRes.data);
+    if (playersRes.data) setPlayers(withContacts(playersRes.data, []));
 
     setLoading(false);
   }, [supabase]);
@@ -129,7 +131,7 @@ export default function TeamsAdminPage() {
     setRosterDialogOpen(true);
 
     const [rosterRes, captainsRes] = await Promise.all([
-      supabase.from('team_rosters').select('*, player:players(*)').eq('team_id', team.id),
+      supabase.from('team_rosters').select(`*, player:players(${MEMBER_PLAYER_SELECT})` as const).eq('team_id', team.id),
       supabase.from('team_captains').select('player_id').eq('team_id', team.id),
     ]);
 

@@ -16,6 +16,8 @@ import AdminHead from '@/components/admin/AdminHead';
 import AdminName from '@/components/admin/AdminName';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { fetchPlayerContacts, withContacts } from '@/lib/repositories/playerContacts';
 
 // address/shirt size/dietary/emergency-contact fields live in public.player_private (Task
 // S6) -- more sensitive than the rest of Player, which any authenticated member can read.
@@ -55,13 +57,14 @@ export default function PlayersAdminPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('players')
-      .select('*, player_private(*)')
+      .select(`${MEMBER_PLAYER_SELECT}, player_private(*)` as const)
       .order('last_name', { ascending: true });
+    const contacts = await fetchPlayerContacts(supabase);
 
-    if (error) {
-      setError(error.message);
+    if (error || contacts.error) {
+      setError((error ?? contacts.error)!.message);
     } else {
-      setPlayers(data || []);
+      setPlayers(withContacts((data ?? []) as unknown as Player[], contacts.data));
     }
     setLoading(false);
   }, [supabase]);

@@ -18,6 +18,8 @@ import AdminHead from '@/components/admin/AdminHead';
 import { AIcon } from '@/components/admin/AdminIcons';
 import TeeTimeBoard from './TeeTimeBoard';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { withContacts } from '@/lib/repositories/playerContacts';
 
 type MatchWithJoins = Match & { course?: Course; winner_team?: Team };
 type MatchPlayerWithJoins = MatchPlayer & { player?: Player; match?: Pick<Match, 'id' | 'event_id' | 'match_date'> };
@@ -92,9 +94,9 @@ export default function MatchSetupAdminPage() {
           .order('group_number', { ascending: true })
           .order('match_number', { ascending: true }),
         supabase.from('teams').select('*').eq('event_id', eventId).order('name'),
-        supabase.from('players').select('*').eq('is_active', true).order('last_name'),
-        supabase.from('team_rosters').select('*, player:players(*), team:teams!inner(id,event_id,name)').eq('team.event_id', eventId),
-        supabase.from('match_players').select('*, player:players(*), match:matches!inner(id,event_id,match_date)').eq('match.event_id', eventId),
+        supabase.from('players').select(MEMBER_PLAYER_SELECT).eq('is_active', true).order('last_name'),
+        supabase.from('team_rosters').select(`*, player:players(${MEMBER_PLAYER_SELECT}), team:teams!inner(id,event_id,name)` as const).eq('team.event_id', eventId),
+        supabase.from('match_players').select(`*, player:players(${MEMBER_PLAYER_SELECT}), match:matches!inner(id,event_id,match_date)` as const).eq('match.event_id', eventId),
       ]);
 
       if (matchesRes.error) setError(matchesRes.error.message);
@@ -105,7 +107,7 @@ export default function MatchSetupAdminPage() {
 
       setMatches(matchesRes.data || []);
       setTeams(teamsRes.data || []);
-      setPlayers(playersRes.data || []);
+      setPlayers(withContacts(playersRes.data || [], []));
       setTeamRosters(rosterRes.data || []);
       setMatchPlayers(matchPlayersRes.data || []);
       setLoading(false);
