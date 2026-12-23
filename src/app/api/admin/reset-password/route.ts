@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabaseServer';
 import { createSupabaseAdminClient } from '@/lib/supabaseAdmin';
-import { isAdminRole, tempPasswordPolicy } from '@/lib/authConfig';
+import { canManageAccount, isAdminRole, tempPasswordPolicy } from '@/lib/authConfig';
 import { fetchPlayerRoleByAuthUserId } from '@/lib/repositories/players';
 
 function normalizeEmail(value: unknown) {
@@ -95,6 +95,15 @@ export async function POST(request: Request) {
 
   if (!targetUserId) {
     return NextResponse.json({ error: 'Unable to resolve user for that email.' }, { status: 404 });
+  }
+
+  // Committee may manage player/committee logins, never an admin's: resetting an admin's
+  // password or swapping their login email is a takeover of that admin account. Looked up by
+  // auth user id, not email, so an edited players.email can't hide who the target really is.
+  const { data: targetPlayer } = await fetchPlayerRoleByAuthUserId(adminClient, targetUserId);
+
+  if (!canManageAccount(currentPlayer.role, targetPlayer?.role)) {
+    return NextResponse.json({ error: 'You are not allowed to manage that account.' }, { status: 403 });
   }
 
   const { error: resetError } = await adminClient.auth.admin.updateUserById(targetUserId, {

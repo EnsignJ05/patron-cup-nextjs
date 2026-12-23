@@ -226,6 +226,11 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
     router.push('/');
   };
 
+  // Only the admin branches below put anything above the logout/login action. When
+  // neither applies (a signed-in player, most commonly), that action shouldn't be
+  // pinned to the bottom of an otherwise-empty drawer -- it reads as broken.
+  const hasMainContent = inAdmin || (isAuthenticated && isAdmin);
+
   return (
     <Drawer anchor="right" open={open} onClose={onClose}>
       <div className={styles.mobileMenu}>
@@ -264,7 +269,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             </Link>
           )
         )}
-        <div className={styles.mobileMenuFooter}>
+        <div className={hasMainContent ? styles.mobileMenuFooter : styles.mobileMenuFooterTop}>
           {isAuthenticated ? (
             <button onClick={handleLogout} className={styles.sidebarLogoutBtn}>
               Logout
@@ -289,6 +294,12 @@ function MobileAppBar({
   toggleTheme: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const { user } = useAuth();
+  // Signed out and not in /admin, the drawer would only duplicate the tab bar's
+  // Login link -- nothing worth a separate menu for. Every authenticated role gets
+  // one regardless of nav links, because it's the only place to log out on mobile.
+  const hasMenuContent = Boolean(user) || isAdminPath(pathname);
 
   return (
     <AppBar position="static" color="transparent" elevation={0} className={styles.appBar}>
@@ -310,16 +321,18 @@ function MobileAppBar({
           >
             {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </IconButton>
-          <IconButton
-            aria-label="Open menu"
-            className={styles.menuButton}
-            onClick={() => setMenuOpen(true)}
-          >
-            <MenuIcon />
-          </IconButton>
+          {hasMenuContent && (
+            <IconButton
+              aria-label="Open menu"
+              className={styles.menuButton}
+              onClick={() => setMenuOpen(true)}
+            >
+              <MenuIcon />
+            </IconButton>
+          )}
         </Box>
       </Toolbar>
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {hasMenuContent && <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />}
     </AppBar>
   );
 }
@@ -375,6 +388,19 @@ function MobileTabBar() {
 function AppShell({ children }: { children: React.ReactNode }) {
   const { resolvedTheme, applyTheme } = useThemeManager();
   const toggleTheme = () => applyTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  const pathname = usePathname();
+  // The scorecard screen is a focused, one-handed data-entry flow -- the bottom tab
+  // bar just invites a mis-tap away from it. Its own topbar's "Exit Scoring" link is
+  // the way out while it's hidden.
+  const hideMobileTabBar = pathname?.startsWith('/dashboard/scorecard/') ?? false;
+
+  // Shell caching for a dead zone between holes (LIVE_SCORING_PLAN.md Task P7.2) --
+  // not an offline-first data layer, just keeps the app loadable when the network
+  // drops. Registration failure (unsupported browser, blocked in dev) is silent.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }, []);
 
   return (
     <div className={styles.shell}>
@@ -382,7 +408,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <div className={styles.mainArea}>
         <MobileAppBar resolvedTheme={resolvedTheme} toggleTheme={toggleTheme} />
         <main>{children}</main>
-        <MobileTabBar />
+        {!hideMobileTabBar && <MobileTabBar />}
       </div>
     </div>
   );
@@ -394,6 +420,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <head>
         <title>Patron Cup</title>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#faf9f6" />
         <link rel="icon" type="image/png" sizes="32x32" href="/gallery/patron-logo.png" />
         <link rel="icon" type="image/png" sizes="16x16" href="/gallery/patron-logo.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/gallery/patron-logo.png" />

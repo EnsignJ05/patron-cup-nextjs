@@ -11,6 +11,10 @@ import PhotoCamera from '@mui/icons-material/PhotoCamera';
 import CircularProgress from '@mui/material/CircularProgress';
 import styles from './DashboardProfileForm.module.css';
 
+// Matches the server's byte-sniffed allow-list (src/lib/imageSniff.ts) and the avatars
+// bucket's allowed_mime_types; checked here only to fail fast before uploading.
+const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
 type ProfileFormProps = {
   playerId: string;
   firstName: string;
@@ -55,8 +59,8 @@ export default function DashboardProfileForm({
     if (!file) return;
 
     // Validate file type
-    if (!file.type.startsWith('image/')) {
-      setError('Please select an image file');
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      setError('Please select a PNG, JPEG, or WebP image');
       return;
     }
 
@@ -157,7 +161,7 @@ export default function DashboardProfileForm({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={ACCEPTED_IMAGE_TYPES.join(',')}
               className={styles.fileInput}
               onChange={handleImageUpload}
             />

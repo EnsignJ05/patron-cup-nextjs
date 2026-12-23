@@ -1,14 +1,22 @@
 'use client';
 import { useState } from 'react';
 import { Box, Button, TextField } from '@mui/material';
-import { tempPasswordPolicy } from '@/lib/authConfig';
+import { assignableRoles, tempPasswordPolicy } from '@/lib/authConfig';
+import { useAuth } from '@/context/AuthContext';
 import { generateTempPassword } from '@/lib/passwordUtils';
 import FormPage from '@/components/shared/FormPage';
 import styles from './page.module.css';
 
 type InviteRole = 'committee' | 'player' | 'admin';
 
+const ROLE_LABELS: Record<InviteRole, string> = {
+  player: 'Player',
+  committee: 'Committee',
+  admin: 'Admin',
+};
+
 export default function AdminInvitePage() {
+  const { role: currentRole } = useAuth();
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -106,9 +114,11 @@ export default function AdminInvitePage() {
             SelectProps={{ native: true }}
             fullWidth
           >
-            <option value="player">Player</option>
-            <option value="committee">Committee</option>
-            <option value="admin">Admin</option>
+            {assignableRoles(currentRole).map((option) => (
+              <option key={option} value={option}>
+                {ROLE_LABELS[option]}
+              </option>
+            ))}
           </TextField>
           <TextField
             label="Temporary password"
