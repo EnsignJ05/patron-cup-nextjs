@@ -6,6 +6,7 @@ import DashboardProfileForm from '@/components/player/DashboardProfileForm';
 import MatchCard from '@/components/matches/MatchCard';
 import LodgingInfoCard from '@/components/player/LodgingInfoCard';
 import styles from './page.module.css';
+import { fetchPlayerContacts } from '@/lib/repositories/playerContacts';
 
 const formatDate = (dateStr: string) =>
   new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', {
@@ -62,7 +63,7 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
   // deliberate, not a blanket '*'.
   const { data: player, error } = await supabase
     .from('players')
-    .select('id, first_name, last_name, phone, current_handicap, ghin_number, ghin_club, profile_image_url')
+    .select('id, first_name, last_name, current_handicap, ghin_number, ghin_club, profile_image_url')
     .eq('id', playerId)
     .single();
 
@@ -88,6 +89,9 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
       currentPlayerRecord?.id === player.id ||
       currentPlayerRecord?.role === 'admin';
   }
+
+  // Phone is only used by the edit form, and the database only returns it to those allowed.
+  const phone = canEdit ? (await fetchPlayerContacts(supabase, [player.id])).data[0]?.phone ?? '' : '';
 
   const { data: activeEvent } = await supabase
     .from('events')
@@ -375,7 +379,7 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
             playerId={player.id}
             firstName={player.first_name}
             lastName={player.last_name}
-            phone={player.phone ?? ''}
+            phone={phone}
             handicap={player.current_handicap?.toString() ?? ''}
             ghinNumber={player.ghin_number ?? ''}
             ghinClub={player.ghin_club ?? ''}

@@ -4,6 +4,7 @@ import AdminResetPasswordPage from '@/app/admin/reset-password/page';
 
 jest.mock('@/lib/supabaseBrowser', () => ({
   createSupabaseBrowserClient: () => ({
+    rpc: () => Promise.resolve({ data: [], error: null }),
     from: () => ({
       select: () => ({
         eq: () => ({

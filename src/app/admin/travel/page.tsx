@@ -16,6 +16,8 @@ import AdminHead from '@/components/admin/AdminHead';
 import AdminName from '@/components/admin/AdminName';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { withContacts } from '@/lib/repositories/playerContacts';
 
 export default function TravelAdminPage() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
@@ -36,16 +38,16 @@ export default function TravelAdminPage() {
     setLoading(true);
 
     const [travelRes, eventsRes, playersRes] = await Promise.all([
-      supabase.from('travel_info').select('*, event:events(*), player:players(*)').order('arrival_date', { ascending: true }),
+      supabase.from('travel_info').select(`*, event:events(*), player:players(${MEMBER_PLAYER_SELECT})` as const).order('arrival_date', { ascending: true }),
       supabase.from('events').select('*').order('year', { ascending: false }),
-      supabase.from('players').select('*').eq('is_active', true).order('last_name'),
+      supabase.from('players').select(MEMBER_PLAYER_SELECT).eq('is_active', true).order('last_name'),
     ]);
 
     if (travelRes.error) setError(travelRes.error.message);
     else setTravelInfo(travelRes.data || []);
 
     if (eventsRes.data) setEvents(eventsRes.data);
-    if (playersRes.data) setPlayers(playersRes.data);
+    if (playersRes.data) setPlayers(withContacts(playersRes.data, []));
 
     setLoading(false);
   }, [supabase]);

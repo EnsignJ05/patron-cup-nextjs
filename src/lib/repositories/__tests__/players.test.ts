@@ -21,13 +21,17 @@ describe('players repository', () => {
     expect(result.data?.role).toBe('player');
   });
 
-  it('fetches player profile by auth user id', async () => {
+  it('fetches player profile by auth user id, with contacts from the RPC', async () => {
     const supabase = buildSupabaseMock({
       data: { id: 'p1', first_name: 'James', last_name: 'Thompson' },
       error: null,
     });
+    supabase.rpc = jest.fn().mockResolvedValue({
+      data: [{ player_id: 'p1', email: 'james@example.test', phone: '555' }],
+      error: null,
+    }) as never;
     const result = await fetchPlayerProfileByAuthUserId(supabase, 'user-1');
 
-    expect(result.data?.id).toBe('p1');
+    expect(result.data).toMatchObject({ id: 'p1', email: 'james@example.test', phone: '555' });
   });
 });

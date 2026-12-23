@@ -14,6 +14,8 @@ import type { Lodging, LodgingAssignment, Event, Player } from '@/types/database
 import AdminHead from '@/components/admin/AdminHead';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { withContacts } from '@/lib/repositories/playerContacts';
 
 export default function LodgingAdminPage() {
   type SlotDraft = {
@@ -49,14 +51,14 @@ export default function LodgingAdminPage() {
     const [lodgingsRes, eventsRes, playersRes] = await Promise.all([
       supabase.from('lodging').select('*, event:events(*)').order('building_name'),
       supabase.from('events').select('*').order('year', { ascending: false }),
-      supabase.from('players').select('*').eq('is_active', true).order('last_name'),
+      supabase.from('players').select(MEMBER_PLAYER_SELECT).eq('is_active', true).order('last_name'),
     ]);
 
     if (lodgingsRes.error) setError(lodgingsRes.error.message);
     else setLodgings(lodgingsRes.data || []);
 
     if (eventsRes.data) setEvents(eventsRes.data);
-    if (playersRes.data) setPlayers(playersRes.data);
+    if (playersRes.data) setPlayers(withContacts(playersRes.data, []));
 
     setLoading(false);
   }, [supabase]);
@@ -146,7 +148,7 @@ export default function LodgingAdminPage() {
     setSelectedLodging(lodging);
     setAssignmentsDialogOpen(true);
 
-    const { data, error } = await supabase.from('lodging_assignments').select('*, player:players(*)').eq('lodging_id', lodging.id);
+    const { data, error } = await supabase.from('lodging_assignments').select(`*, player:players(${MEMBER_PLAYER_SELECT})` as const).eq('lodging_id', lodging.id);
 
     if (error) {
       setError(error.message);

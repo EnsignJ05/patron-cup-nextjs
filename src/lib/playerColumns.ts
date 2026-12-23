@@ -27,3 +27,11 @@ export const PUBLIC_PLAYER_SELECT = PUBLIC_PLAYER_COLUMNS.join(', ');
 
 /** Same list shaped for a nested embed, e.g. `player:players(${PUBLIC_PLAYER_EMBED})`. */
 export const PUBLIC_PLAYER_EMBED = PUBLIC_PLAYER_COLUMNS.join(',');
+
+/**
+ * Every column a signed-in member may select: all but `email` and `phone`, which come from
+ * fetchPlayerContacts (src/lib/repositories/playerContacts.ts). Must stay in sync with the
+ * grant in supabase/migrations/20261224120100_players_hide_contact_columns.sql.
+ */
+export const MEMBER_PLAYER_SELECT =
+  'id,first_name,last_name,current_handicap,ghin_club,city,state,profile_image_url,is_active,auth_user_id,country,bio,role,ghin_number,created_at,updated_at' as const;

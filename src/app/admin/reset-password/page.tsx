@@ -9,6 +9,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabaseBrowser';
 import FormPage from '@/components/shared/FormPage';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { fetchPlayerContacts, withContacts } from '@/lib/repositories/playerContacts';
 
 type PlayerOption = { id: string; first_name: string; last_name: string; email: string };
 
@@ -42,10 +43,11 @@ export default function AdminResetPasswordPage() {
       // list) is deliberate, same reasoning as players/[playerId]/page.tsx.
       const { data } = await supabase
         .from('players')
-        .select('id, first_name, last_name, email')
+        .select('id, first_name, last_name')
         .eq('is_active', true)
         .order('last_name', { ascending: true });
-      if (!cancelled && data) setPlayers(data);
+      const contacts = await fetchPlayerContacts(supabase);
+      if (!cancelled && data) setPlayers(withContacts(data, contacts.data));
     })();
     return () => {
       cancelled = true;

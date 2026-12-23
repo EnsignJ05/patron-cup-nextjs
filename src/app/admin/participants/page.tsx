@@ -16,6 +16,8 @@ import AdminHead from '@/components/admin/AdminHead';
 import AdminName from '@/components/admin/AdminName';
 import { AIcon } from '@/components/admin/AdminIcons';
 import styles from './page.module.css';
+import { MEMBER_PLAYER_SELECT } from '@/lib/playerColumns';
+import { fetchPlayerContacts, withContacts } from '@/lib/repositories/playerContacts';
 
 type ParticipantWithPlayer = EventParticipant & {
   players: Player;
@@ -49,12 +51,12 @@ export default function EventParticipantsPage() {
   }, [supabase]);
 
   const fetchPlayers = useCallback(async () => {
-    const { data, error } = await supabase.from('players').select('*').eq('is_active', true).order('last_name');
+    const { data, error } = await supabase.from('players').select(MEMBER_PLAYER_SELECT).eq('is_active', true).order('last_name');
 
     if (error) {
       setError(error.message);
     } else {
-      setPlayers(data || []);
+      setPlayers(withContacts(data || [], []));
     }
   }, [supabase]);
 
@@ -62,14 +64,16 @@ export default function EventParticipantsPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('event_participants')
-      .select('*, players(*)')
+      .select(`*, players(${MEMBER_PLAYER_SELECT})` as const)
       .eq('event_id', selectedEvent)
       .order('created_at');
+    const contacts = await fetchPlayerContacts(supabase);
 
-    if (error) {
-      setError(error.message);
+    if (error || contacts.error) {
+      setError((error ?? contacts.error)!.message);
     } else {
-      setParticipants(data || []);
+      const rows = (data ?? []) as unknown as (EventParticipant & { players: Player })[];
+      setParticipants(rows.map((row) => ({ ...row, players: withContacts([row.players], contacts.data)[0] })));
     }
     setLoading(false);
   }, [selectedEvent, supabase]);
